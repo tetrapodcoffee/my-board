@@ -1,77 +1,94 @@
+require('dotenv').config();
 const express = require('express');
-const Database = require('better-sqlite3');
+const { Pool } = require('pg');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.static('public'));
 app.use(express.json());
 
-// board.db 파일을 연다 (없으면 새로 만들어진다)
-const db = new Database('board.db');
+// Supabase(PostgreSQL) 데이터베이스에 연결한다
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 
-// posts 테이블이 없으면 새로 만든다
-db.exec(`
-  CREATE TABLE IF NOT EXISTS posts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    author TEXT NOT NULL,
-    content TEXT,
-    likes INTEGER DEFAULT 0
-  )
-`);
+// 서버 시작 시 posts 테이블이 없으면 만든다
+async function setupDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS posts (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL,
+      content TEXT,
+      likes INTEGER DEFAULT 0
+    )
+  `);
 
-// 처음 실행이라 글이 하나도 없으면, 기본 글 3개를 넣어둔다
-const countRow = db.prepare('SELECT COUNT(*) AS count FROM posts').get();
-if (countRow.count === 0) {
-  const insert = db.prepare('INSERT INTO posts (title, author, content, likes) VALUES (?, ?, ?, ?)');
-  insert.run('오늘부터 코딩 시작합니다 화이팅', '민지', '드디어 마음먹고 시작했어요. 같이 화이팅해요!', 3);
-  insert.run('첫 게시판 화면 완성!', '현우', 'HTML이랑 CSS만으로 이런 게 되는구나 신기하네요.', 7);
-  insert.run('HTML CSS 질문 있어요', '서연', 'flex랑 grid 차이가 정확히 뭔가요?', 1);
+  const countResult = await pool.query('SELECT COUNT(*) FROM posts');
+  const count = Number(countResult.rows[0].count);
+
+  if (count === 0) {
+    await pool.query(
+      'INSERT INTO posts (title, author, content, likes) VALUES ($1, $2, $3, $4)',
+      ['오늘부터 코딩 시작합니다 화이팅', '민지', '드디어 마음먹고 시작했어요. 같이 화이팅해요!', 3]
+    );
+    await pool.query(
+      'INSERT INTO posts (title, author, content, likes) VALUES ($1, $2, $3, $4)',
+      ['첫 게시판 화면 완성!', '현우', 'HTML이랑 CSS만으로 이런 게 되는구나 신기하네요.', 7]
+    );
+    await pool.query(
+      'INSERT INTO posts (title, author, content, likes) VALUES ($1, $2, $3, $4)',
+      ['HTML CSS 질문 있어요', '서연', 'flex랑 grid 차이가 정확히 뭔가요?', 1]
+    );
+  }
 }
 
-// 글 목록 가져오기 (최신 글이 위로 오도록 id 역순 정렬)
-app.get('/api/posts', function (req, res) {
-  const posts = db.prepare('SELECT * FROM posts ORDER BY id DESC').all();
-  res.json(posts);
+app.get('/api/posts', async function (req, res) {
+  const result = await pool.query('SELECT * FROM posts ORDER BY id DESC');
+  res.json(result.rows);
 });
 
-// 새 글 작성하기
-app.post('/api/posts', function (req, res) {
-  const insert = db.prepare('INSERT INTO posts (title, author, content, likes) VALUES (?, ?, ?, 0)');
-  const result = insert.run(req.body.title, req.body.author, req.body.content);
-
-  const newPost = db.prepare('SELECT * FROM posts WHERE id = ?').get(result.lastInsertRowid);
-  res.json(newPost);
+app.post('/api/posts', async function (req, res) {
+  const result = await pool.query(
+    'INSERT INTO posts (title, author, content, likes) VALUES ($1, $2, $3, 0) RETURNING *',
+    [req.body.title, req.body.author, req.body.content]
+  );
+  res.json(result.rows[0]);
 });
 
-// 좋아요 토글하기
-app.post('/api/posts/:id/like', function (req, res) {
+app.post('/api/posts/:id/like', async function (req, res) {
   const id = Number(req.params.id);
 
   if (req.body.liked) {
-    db.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ?').run(id);
+    await pool.query('UPDATE posts SET likes = likes + 1 WHERE id = $1', [id]);
   } else {
-    db.prepare('UPDATE posts SET likes = likes - 1 WHERE id = ?').run(id);
+    await pool.query('UPDATE posts SET likes = likes - 1 WHERE id = $1', [id]);
   }
 
-  const post = db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+  const result = await pool.query('SELECT * FROM posts WHERE id = $1', [id]);
 
-  if (!post) {
+  if (result.rows.length === 0) {
     res.status(404).json({ error: '글을 찾을 수 없어요' });
     return;
   }
 
-  res.json(post);
+  res.json(result.rows[0]);
 });
 
-// 글 삭제하기
-app.delete('/api/posts/:id', function (req, res) {
+app.delete('/api/posts/:id', async function (req, res) {
   const id = Number(req.params.id);
-  db.prepare('DELETE FROM posts WHERE id = ?').run(id);
+  await pool.query('DELETE FROM posts WHERE id = $1', [id]);
   res.json({ success: true });
 });
 
-app.listen(PORT, function () {
-  console.log('서버 실행 중: http://localhost:' + PORT);
-});
+setupDatabase()
+  .then(function () {
+    app.listen(PORT, function () {
+      console.log('서버 실행 중: http://localhost:' + PORT);
+    });
+  })
+  .catch(function (error) {
+    console.error('데이터베이스 연결 실패:', error.message);
+  });
