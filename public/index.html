@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>자유게시판</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      padding-top: 40px;
+    }
+
+    .board {
+      background-color: white;
+      width: 480px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      overflow: hidden;
+    }
+
+    .board-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .board-header h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .write-btn {
+      padding: 8px 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+    }
+
+    .post {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .post-title {
+      font-size: 14px;
+      margin: 0 0 4px 0;
+    }
+
+    .post-meta {
+      font-size: 12px;
+      color: #888;
+      margin: 0;
+    }
+
+    .post-likes {
+      font-size: 12px;
+      color: #aaa;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .write-form {
+      display: none;
+      padding: 16px 20px;
+      border-bottom: 1px solid #eee;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .write-form.open {
+      display: flex;
+    }
+
+    .write-form input,
+    .write-form textarea {
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .write-form textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .write-form .form-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .write-form button {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      background: white;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .submit-btn {
+      background: #333 !important;
+      color: white;
+      border-color: #333 !important;
+    }
+
+    .post-title {
+      cursor: pointer;
+    }
+
+    .post-title:hover {
+      text-decoration: underline;
+    }
+
+    .detail-view {
+      display: none;
+      padding: 20px;
+    }
+
+    .detail-view.open {
+      display: block;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: #888;
+      padding: 0;
+      margin-bottom: 16px;
+    }
+
+    .detail-title {
+      font-size: 18px;
+      margin: 0 0 6px 0;
+    }
+
+    .detail-meta {
+      font-size: 12px;
+      color: #888;
+      margin: 0 0 16px 0;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .detail-content {
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 80px;
+      margin: 0 0 20px 0;
+      white-space: pre-wrap;
+    }
+
+    .delete-btn {
+      padding: 8px 14px;
+      border: 1px solid #e57373;
+      border-radius: 6px;
+      background: white;
+      color: #e57373;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: flex-end;
+      padding: 10px 20px 0;
+      width: 480px;
+      box-sizing: border-box;
+    }
+
+    .top-bar span {
+      font-size: 13px;
+      color: #555;
+      margin-right: 10px;
+    }
+
+    .top-bar button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: #555;
+      text-decoration: underline;
+      padding: 0;
+    }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: white;
+      width: 280px;
+      border-radius: 10px;
+      padding: 24px;
+    }
+
+    .modal-box h2 {
+      font-size: 16px;
+      margin: 0 0 16px 0;
+    }
+
+    .modal-box input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .modal-box .submit-btn {
+      width: 100%;
+      padding: 9px 0;
+      margin-top: 4px;
+    }
+
+    .modal-switch {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #888;
+    }
+
+    .modal-switch a {
+      color: #333;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .modal-close {
+      float: right;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <div style="display: flex; flex-direction: column; align-items: center;">
+
+  <div class="top-bar" id="topBar"></div>
+
+  <div class="board">
+    <div class="board-header">
+      <h1>자유게시판</h1>
+      <button class="write-btn" onclick="openForm()">글쓰기</button>
+    </div>
+
+    <div class="write-form" id="writeForm">
+      <input type="text" id="titleInput" placeholder="제목을 입력하세요">
+      <textarea id="contentInput" placeholder="내용을 입력하세요"></textarea>
+      <div class="form-buttons">
+        <button onclick="toggleForm()">취소</button>
+        <button class="submit-btn" onclick="addPost()">등록</button>
+      </div>
+    </div>
+
+    <div id="postList"></div>
+
+    <div class="detail-view" id="detailView">
+      <button class="back-btn" onclick="showList()">← 목록으로</button>
+      <p class="detail-title" id="detailTitle"></p>
+      <p class="detail-meta" id="detailMeta"></p>
+      <p class="detail-content" id="detailContent"></p>
+      <button class="delete-btn" onclick="deletePost()">삭제</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="loginModal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <h2>로그인</h2>
+      <input type="text" id="loginName" placeholder="이름">
+      <input type="password" id="loginPw" placeholder="비밀번호">
+      <button class="submit-btn" onclick="login()">로그인</button>
+      <p class="modal-switch">계정이 없으신가요? <a onclick="switchToSignup()">회원가입</a></p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="signupModal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <h2>회원가입</h2>
+      <input type="text" id="signupName" placeholder="이름">
+      <input type="password" id="signupPw" placeholder="비밀번호">
+      <button class="submit-btn" onclick="signup()">가입하기</button>
+      <p class="modal-switch">이미 계정이 있으신가요? <a onclick="switchToLogin()">로그인</a></p>
+    </div>
+  </div>
+
+  </div>
+
+  <script>
+    // 글 목록 데이터. 처음엔 비어있다가, 페이지가 열리면 서버에 요청해서 채워진다.
+    let posts = [];
+
+    // 지금 상세보기 중인 글의 id를 기억하는 변수
+    let currentId = null;
+
+    // 회원 목록 (연습용이라 비밀번호를 그대로 저장 - 실제 서비스에서는 절대 이렇게 하면 안 됨)
+    let users = JSON.parse(localStorage.getItem('myBoardUsers')) || [];
+
+    // 지금 로그인한 사람 (없으면 null)
+    let currentUser = JSON.parse(localStorage.getItem('myBoardCurrentUser')) || null;
+
+    function saveUsers() {
+      localStorage.setItem('myBoardUsers', JSON.stringify(users));
+    }
+
+    function setCurrentUser(user) {
+      currentUser = user;
+      localStorage.setItem('myBoardCurrentUser', JSON.stringify(user));
+      renderTopBar();
+    }
+
+    // 상단바: 로그인 여부에 따라 다른 내용을 보여준다
+    function renderTopBar() {
+      const topBar = document.getElementById('topBar');
+
+      if (currentUser) {
+        topBar.innerHTML = `
+          <span>${currentUser.name}님 환영합니다</span>
+          <button onclick="logout()">로그아웃</button>
+        `;
+      } else {
+        topBar.innerHTML = `
+          <button onclick="openModal('loginModal')">로그인</button>
+        `;
+      }
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('loginModal').classList.remove('open');
+      document.getElementById('signupModal').classList.remove('open');
+    }
+
+    function switchToSignup() {
+      document.getElementById('loginModal').classList.remove('open');
+      document.getElementById('signupModal').classList.add('open');
+    }
+
+    function switchToLogin() {
+      document.getElementById('signupModal').classList.remove('open');
+      document.getElementById('loginModal').classList.add('open');
+    }
+
+    function signup() {
+      const name = document.getElementById('signupName').value.trim();
+      const pw = document.getElementById('signupPw').value;
+
+      if (name === '' || pw === '') {
+        alert('이름과 비밀번호를 모두 입력해주세요');
+        return;
+      }
+
+      const exists = users.some(function (u) { return u.name === name; });
+      if (exists) {
+        alert('이미 있는 이름이에요. 다른 이름을 써보세요');
+        return;
+      }
+
+      users.push({ name: name, password: pw });
+      saveUsers();
+
+      alert('가입 완료! 이제 로그인해주세요');
+      document.getElementById('signupName').value = '';
+      document.getElementById('signupPw').value = '';
+      switchToLogin();
+    }
+
+    function login() {
+      const name = document.getElementById('loginName').value.trim();
+      const pw = document.getElementById('loginPw').value;
+
+      const found = users.find(function (u) {
+        return u.name === name && u.password === pw;
+      });
+
+      if (!found) {
+        alert('이름 또는 비밀번호가 일치하지 않아요');
+        return;
+      }
+
+      setCurrentUser({ name: found.name });
+      closeModal();
+      document.getElementById('loginName').value = '';
+      document.getElementById('loginPw').value = '';
+    }
+
+    function logout() {
+      setCurrentUser(null);
+    }
+
+    // 글쓰기 버튼 - 로그인 안 했으면 로그인창부터 띄운다
+    function openForm() {
+      if (!currentUser) {
+        alert('글쓰기는 로그인 후 이용할 수 있어요');
+        openModal('loginModal');
+        return;
+      }
+      toggleForm();
+    }
+
+    function toggleForm() {
+      const form = document.getElementById('writeForm');
+      form.classList.toggle('open');
+    }
+
+    // posts 배열의 내용을 실제 화면(HTML)에 그려주는 함수
+    function renderPosts() {
+      const postList = document.getElementById('postList');
+      postList.innerHTML = '';
+
+      posts.forEach(function (post) {
+        const postEl = document.createElement('div');
+        postEl.className = 'post';
+        postEl.innerHTML = `
+          <div>
+            <p class="post-title" onclick="showDetail(${post.id})">${post.title}</p>
+            <p class="post-meta">${post.author} · 방금 전</p>
+          </div>
+          <span class="post-likes" onclick="toggleLike(${post.id})">
+            ${post.liked ? '❤' : '♡'} ${post.likes}
+          </span>
+        `;
+        postList.appendChild(postEl);
+      });
+    }
+
+    // 서버(/api/posts)에 글 목록을 요청해서 받아오는 함수
+    function fetchPosts() {
+      fetch('/api/posts')
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function (data) {
+          // 화면에서만 기억하던 'liked'(내가 좋아요 눌렀는지) 표시를 새 데이터에도 이어서 적용
+          data.forEach(function (newPost) {
+            const oldPost = posts.find(function (p) { return p.id === newPost.id; });
+            newPost.liked = oldPost ? oldPost.liked : false;
+          });
+
+          posts = data;
+          renderPosts();
+        })
+        .catch(function (error) {
+          console.error('글 목록을 불러오지 못했어요:', error);
+        });
+    }
+
+    function addPost() {
+      const title = document.getElementById('titleInput').value;
+      const content = document.getElementById('contentInput').value;
+
+      if (title.trim() === '') {
+        alert('제목을 입력해주세요');
+        return;
+      }
+
+      // 서버에 "이 글 새로 만들어줘"라고 요청을 보낸다
+      fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, content: content, author: currentUser.name })
+      })
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function () {
+          fetchPosts(); // 서버 작업이 끝나면 최신 목록을 다시 받아온다
+        });
+
+      document.getElementById('titleInput').value = '';
+      document.getElementById('contentInput').value = '';
+      toggleForm();
+    }
+
+    // postId번 글의 좋아요 상태를 뒤집는 함수
+    function toggleLike(postId) {
+      const post = posts.find(function (p) { return p.id === postId; });
+      const willLike = !post.liked; // 지금 안 눌렀으면 누르는 것, 눌렀으면 취소하는 것
+
+      fetch('/api/posts/' + postId + '/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ liked: willLike })
+      })
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function () {
+          post.liked = willLike; // 화면에서만 기억하는 상태 (서버는 likes 숫자만 관리)
+          fetchPosts();
+        });
+    }
+
+    // postId번 글의 상세 화면을 보여준다
+    function showDetail(postId) {
+      currentId = postId;
+      const post = posts.find(function (p) { return p.id === postId; });
+
+      document.getElementById('detailTitle').textContent = post.title;
+      document.getElementById('detailMeta').textContent = post.author + ' · 방금 전';
+      document.getElementById('detailContent').textContent = post.content || '(내용 없음)';
+
+      // 목록과 글쓰기 폼은 숨기고, 상세 화면만 보이게 한다
+      document.getElementById('postList').style.display = 'none';
+      document.getElementById('writeForm').classList.remove('open');
+      document.getElementById('detailView').classList.add('open');
+    }
+
+    // 다시 목록 화면으로 돌아간다
+    function showList() {
+      currentId = null;
+      document.getElementById('detailView').classList.remove('open');
+      document.getElementById('postList').style.display = 'block';
+    }
+
+    // 지금 보고 있는 글을 삭제한다
+    function deletePost() {
+      const confirmed = confirm('이 글을 삭제할까요?');
+      if (!confirmed) return;
+
+      fetch('/api/posts/' + currentId, { method: 'DELETE' })
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function () {
+          fetchPosts();
+          showList();
+        });
+    }
+
+    // 페이지를 처음 열었을 때, 상단바를 그리고 서버에서 글 목록을 가져온다
+    renderTopBar();
+    fetchPosts();
+  </script>
+
+</body>
+</html>
